@@ -375,13 +375,21 @@
             <form action="insert.php" method="post">
                 <div class="form-group">
                   <label for="id_produtos">Produto</label>
-                  <select name="id_produtos" class="form-control">
-                    <?php foreach($daoProdutos->read() as $produtos) : ?>
-                        <option value="<?php echo $produtos->getId(); ?>">
-                            <?php echo $produtos->getNome(); ?>
-                        </option>
-                    <?php endforeach ?>
-                  </select>
+                  <div id="container-produtos">
+                    <div class="input-group mb-2 produto-item">
+                      <select name="id_produtos[]" class="form-control select-produto">
+                        <?php foreach($daoProdutos->read() as $produtos) : ?>
+                            <option value="<?php echo $produtos->getId(); ?>" data-preco="<?php echo $produtos->getPreco(); ?>">
+                                <?php echo $produtos->getNome(); ?>
+                            </option>
+                        <?php endforeach ?>
+                      </select>
+                      <button type="button" class="btn btn-danger btn-remover-produto" style="display: none;">X</button>
+                    </div>
+                  </div>
+                  <button type="button" id="btn-add-produto" class="btn btn-outline-primary btn-sm mt-1">
+                    + Adicionar produto
+                  </button>
                 </div>
                 <div class="form-group">
                   <label for="id_cliente">Cliente</label>
@@ -405,7 +413,10 @@
                 </div>
                 <div class="form-group">
                     <label for="dataPedido">Data do Pedido</label>
-                    <input type="date" name="dataPedido" class="form-control">
+                    <?php
+                      $dtBrasilia = new DateTime('now', new DateTimeZone('America/Sao_Paulo'));
+                    ?>
+                    <input type="date" name="dataPedido" id="dataPedido" class="form-control" value="<?php echo $dtBrasilia->format('Y-m-d'); ?>">
                 </div>
                 <div class="form-group">
                     <label for="status">Status</label>
@@ -414,7 +425,7 @@
 
                 <div class="form-group">
                     <label for="valorTotal">Valor Total do Pedido</label>
-                    <input type="text" name="valorTotal" class="form-control">
+                    <input type="text" name="valorTotal" id="valorTotal" class="form-control" readonly>
                 </div>
                 <br>
                 <div class="form-group">
@@ -437,5 +448,62 @@
       class="astro-vvvwv3sm"
     ></script>
     <script src="../../js/dashboard.js" class="astro-vvvwv3sm"></script>
+    <script>
+      const container = document.getElementById("container-produtos");
+      const inputValorTotal = document.getElementById("valorTotal");
+      const inputDataPedido = document.getElementById("dataPedido");
+
+      // Garante data no fuso de Brasília no navegador também
+      if (!inputDataPedido.value) {
+        const agoraBrasilia = new Date().toLocaleDateString("sv-SE", {
+          timeZone: "America/Sao_Paulo"
+        });
+        inputDataPedido.value = agoraBrasilia;
+      }
+
+      function atualizarValorTotal() {
+        let total = 0;
+        container.querySelectorAll(".select-produto").forEach((select) => {
+          const optionSelecionada = select.options[select.selectedIndex];
+          const precoRaw = optionSelecionada ? optionSelecionada.getAttribute("data-preco") : "0";
+          const preco = parseFloat(String(precoRaw).replace(",", ".")) || 0;
+          total += preco;
+        });
+        inputValorTotal.value = total.toFixed(2);
+      }
+
+      function configurarRemocao(botao, linha) {
+        botao.addEventListener("click", function () {
+          linha.remove();
+          atualizarValorTotal();
+        });
+      }
+
+      document.getElementById("btn-add-produto").addEventListener("click", function () {
+        const primeiro = container.querySelector(".produto-item");
+        const clone = primeiro.cloneNode(true);
+
+        clone.querySelector("select").selectedIndex = 0;
+        const btnRemover = clone.querySelector(".btn-remover-produto");
+        btnRemover.style.display = "inline-block";
+
+        configurarRemocao(btnRemover, clone);
+        container.appendChild(clone);
+        atualizarValorTotal();
+      });
+
+      container.addEventListener("change", function (e) {
+        if (e.target.classList.contains("select-produto")) {
+          atualizarValorTotal();
+        }
+      });
+
+      // Recalcula ao clicar em "Limpar"
+      document.querySelector('input[type="reset"]').addEventListener("click", function () {
+        setTimeout(atualizarValorTotal, 0);
+      });
+
+      atualizarValorTotal();
+    </script>
   </body>
 </html>

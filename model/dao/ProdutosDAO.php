@@ -62,6 +62,8 @@
                     print_r($query->errorInfo());
                 }
 
+                $produtos = null;
+
                 if($linha = $query->fetch(PDO::FETCH_ASSOC)) {
                     $produtos = new Produtos(); // Classe bean
                     $produtos->setId($linha['id']);
@@ -69,7 +71,6 @@
                     $produtos->setPreco($linha['preco']);
                     $produtos->setEstoque($linha['estoque']);
                     
-                    // Faltava isso aqui:
                     $daoCategoria = new CategoriaDAO();
                     $categoria = $daoCategoria->find($linha['id_categoria']);
                     $produtos->setCategoria($categoria);
@@ -80,7 +81,6 @@
             catch(PDOException $e) {
                 echo "Erro #3: " . $e->getMessage();
             }            
-
         }
         public function update($produtos) {
             try {

@@ -377,35 +377,93 @@
           
           <div class="table-responsive small">
             <form action="update.php" method="post">
+                <?php
+                  $todosProdutos = $daoProdutos->read();
+                  $produtosDoPedido = $pedidos->getProdutos();
+                  $idsProdutosSelecionados = [];
+
+                  if (is_array($produtosDoPedido)) {
+                    foreach ($produtosDoPedido as $itemProduto) {
+                      if (is_object($itemProduto) && method_exists($itemProduto, 'getId')) {
+                        $idsProdutosSelecionados[] = (string) $itemProduto->getId();
+                      } elseif (is_numeric($itemProduto)) {
+                        $idsProdutosSelecionados[] = (string) $itemProduto;
+                      }
+                    }
+                  } elseif (is_object($produtosDoPedido) && method_exists($produtosDoPedido, 'getId')) {
+                    $idsProdutosSelecionados[] = (string) $produtosDoPedido->getId();
+                  } elseif (is_string($produtosDoPedido) && trim($produtosDoPedido) !== '') {
+                    foreach (explode(',', $produtosDoPedido) as $parte) {
+                      $parteLimpa = trim($parte);
+                      if ($parteLimpa !== '') {
+                        $idsProdutosSelecionados[] = $parteLimpa;
+                      }
+                    }
+                  }
+
+                  if (empty($idsProdutosSelecionados)) {
+                    $idsProdutosSelecionados[] = '';
+                  }
+
+                  $dataRaw = $pedidos->getDataPedido();
+                  $dataFormatadaInput = '';
+                  if (!empty($dataRaw)) {
+                    $dt = DateTime::createFromFormat('Y-m-d', substr((string) $dataRaw, 0, 10))
+                      ?: new DateTime((string) $dataRaw);
+                    $dataFormatadaInput = $dt->format('Y-m-d');
+                  }
+
+                  $primeiroProdutoPedido = is_array($produtosDoPedido)
+                    ? ($produtosDoPedido[0] ?? null)
+                    : $produtosDoPedido;
+                ?>
+
                 <div class="form-group">
-                  <label for="id_produtos">Produto</label>
-                  <select name="id_produtos" class="form-control">
-                    <?php foreach($daoProdutos->read() as $produtos) : ?>
-                      <?php if($produtos->getId() == $pedidos->getProdutos()->getId()) : ?>
-                        <option selected value="<?= $produtos->getId() ?>">
-                          <?= $produtos->getNome() ?>
-                        </option>
-                      <?php else : ?>
-                        <option value="<?= $produtos->getId() ?>">
-                          <?= $produtos->getNome() ?>
-                        </option>
-                      <?php endif ?>
+                  <label for="id_produtos">Produtos do Pedido</label>
+                  <div id="container-produtos">
+                    <?php foreach ($idsProdutosSelecionados as $index => $idProdutoSelecionado) : ?>
+                      <div class="input-group mb-2 produto-item">
+                        <select name="id_produtos[]" class="form-control select-produto">
+                          <option value="">Selecione um produto...</option>
+                          <?php foreach ($todosProdutos as $produtoOpcao) : ?>
+                            <?php
+                              $idOpcao = (string) $produtoOpcao->getId();
+                              $nomeOpcao = (string) $produtoOpcao->getNome();
+                              $selected = ($idProdutoSelecionado !== '' && ($idOpcao === $idProdutoSelecionado || mb_strtolower($nomeOpcao) === mb_strtolower($idProdutoSelecionado)))
+                                ? 'selected'
+                                : '';
+                            ?>
+                            <option <?= $selected ?> value="<?= htmlspecialchars($idOpcao) ?>" data-preco="<?= htmlspecialchars((string) $produtoOpcao->getPreco()) ?>">
+                              <?= htmlspecialchars($nomeOpcao) ?>
+                            </option>
+                          <?php endforeach ?>
+                        </select>
+                        <button
+                          type="button"
+                          class="btn btn-danger btn-remover-produto"
+                          style="<?= (count($idsProdutosSelecionados) === 1 && $index === 0) ? 'display: none;' : 'display: inline-block;' ?>"
+                        >X</button>
+                      </div>
                     <?php endforeach ?>
-                  </select>
+                  </div>
+                  <button type="button" id="btn-add-produto" class="btn btn-outline-primary btn-sm mt-1">
+                    + Adicionar produto
+                  </button>
                 </div>
+
                 <div class="form-group">
                   <label for="id_categoria">Categoria</label>
                   <select name="id_categoria" class="form-control">
+                    <?php
+                      $idCategoriaSelecionada = (is_object($primeiroProdutoPedido) && method_exists($primeiroProdutoPedido, 'getCategoria') && $primeiroProdutoPedido->getCategoria())
+                        ? $primeiroProdutoPedido->getCategoria()->getId()
+                        : null;
+                    ?>
                     <?php foreach($daoCategoria->read() as $categoria) : ?>
-                      <?php if($categoria->getId() == $produtos->getCategoria()->getId()) : ?>
-                      <option selected value="<?= $categoria->getId() ?>">
-                        <?= $categoria->getNome() ?>
+                      <?php $selectedCat = ($categoria->getId() == $idCategoriaSelecionada) ? 'selected' : ''; ?>
+                      <option <?= $selectedCat ?> value="<?= $categoria->getId() ?>">
+                        <?= htmlspecialchars($categoria->getNome()) ?>
                       </option>
-                      <?php else : ?>
-                      <option value="<?= $categoria->getId() ?>">
-                        <?= $categoria->getNome() ?>
-                      </option>
-                      <?php endif ?>
                     <?php endforeach ?>
                   </select>
                 </div>
@@ -413,47 +471,42 @@
                 <div class="form-group">
                   <label for="id_cliente">Cliente</label>
                   <select name="id_cliente" class="form-control">
+                    <?php $idClientePedido = $pedidos->getCliente() ? $pedidos->getCliente()->getId() : null; ?>
                     <?php foreach($daoCliente->read() as $cliente) : ?>
-                      <?php if($cliente->getId() == $pedidos->getCliente()->getId()) : ?>
-                        <option selected value="<?= $cliente->getId() ?>">
-                          <?= $cliente->getNome() ?>
-                        </option>
-                      <?php else : ?>
-                        <option value="<?= $cliente->getId() ?>">
-                          <?= $cliente->getNome() ?>
-                        </option>
-                      <?php endif ?>
+                      <?php $selectedCli = ($cliente->getId() == $idClientePedido) ? 'selected' : ''; ?>
+                      <option <?= $selectedCli ?> value="<?= $cliente->getId() ?>">
+                        <?= htmlspecialchars($cliente->getNome()) ?>
+                      </option>
                     <?php endforeach ?>
                   </select>
                 </div>
+
                 <div class="form-group">
                   <label for="id_cupons">Cupons</label>
                   <select name="id_cupons" class="form-control">
+                    <?php $idCupomPedido = $pedidos->getCupons() ? $pedidos->getCupons()->getId() : null; ?>
                     <?php foreach($daoCupons->read() as $cupons) : ?>
-                      <?php if($cupons->getId() == $pedidos->getCupons()->getId()) : ?>
-                        <option selected value="<?= $cupons->getId() ?>">
-                          <?= $cupons->getDesconto() ?>
-                        </option>
-                      <?php else : ?>
-                        <option value="<?= $cupons->getId() ?>">
-                          <?= $cupons->getDesconto() ?>
-                        </option>
-                      <?php endif ?>
+                      <?php $selectedCup = ($cupons->getId() == $idCupomPedido) ? 'selected' : ''; ?>
+                      <option <?= $selectedCup ?> value="<?= $cupons->getId() ?>">
+                        <?= htmlspecialchars($cupons->getDesconto()) ?>
+                      </option>
                     <?php endforeach ?>
                   </select>
                 </div>
+
                 <div class="form-group">
                     <label for="dataPedido">Data do Pedido</label>
-                    <input type="date" name="dataPedido" value="<?= htmlspecialchars($pedidos->getDataPedido()) ?>" class="form-control">
+                    <input type="date" name="dataPedido" value="<?= htmlspecialchars($dataFormatadaInput) ?>" class="form-control">
                 </div>
+
                 <div class="form-group">
                     <label for="status">Status</label>
-                    <input type="text" name="status" value="<?= $pedidos->getStatus() ?>" class="form-control">
+                    <input type="text" name="status" value="<?= htmlspecialchars((string) $pedidos->getStatus()) ?>" class="form-control">
                 </div>
                 
                 <div class="form-group">
                     <label for="valorTotal">Valor Total do Pedido</label>
-                    <input type="text" name="valorTotal" value="<?= $pedidos->getValorTotal() ?>" class="form-control">
+                    <input type="text" name="valorTotal" id="valorTotal" value="<?= htmlspecialchars((string) $pedidos->getValorTotal()) ?>" class="form-control">
                 </div>
 
                 <input type="hidden" name="id" value="<?= $pedidos->getId() ?>">
@@ -479,5 +532,90 @@
       class="astro-vvvwv3sm"
     ></script>
     <script src="../../js/dashboard.js" class="astro-vvvwv3sm"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        const containerEdit = document.getElementById("container-produtos");
+        const btnAddEdit = document.getElementById("btn-add-produto");
+        const inputValorTotalEdit = document.getElementById("valorTotal");
+        const btnResetEdit = document.querySelector('input[type="reset"]');
+
+        if (!containerEdit || !btnAddEdit) return;
+
+        function atualizarVisibilidadeRemover() {
+          const itens = containerEdit.querySelectorAll(".produto-item");
+          itens.forEach((item, idx) => {
+            const btnRem = item.querySelector(".btn-remover-produto");
+            if (!btnRem) return;
+            btnRem.style.display = (itens.length === 1 && idx === 0) ? "none" : "inline-block";
+          });
+        }
+
+        function atualizarValorTotalEdit() {
+          if (!inputValorTotalEdit) return;
+          let total = 0;
+          containerEdit.querySelectorAll(".select-produto").forEach((select) => {
+            const optionSelecionada = select.options[select.selectedIndex];
+            const precoRaw = optionSelecionada ? optionSelecionada.getAttribute("data-preco") : "0";
+            const preco = parseFloat(String(precoRaw).replace(",", ".")) || 0;
+            total += preco;
+          });
+          inputValorTotalEdit.value = total.toFixed(2);
+        }
+
+        function ligarEventoRemover(botao, linha) {
+          botao.addEventListener("click", function () {
+            if (containerEdit.querySelectorAll(".produto-item").length > 1) {
+              linha.remove();
+              atualizarVisibilidadeRemover();
+              atualizarValorTotalEdit();
+            }
+          });
+        }
+
+        containerEdit.querySelectorAll(".produto-item").forEach((linha) => {
+          const btnRem = linha.querySelector(".btn-remover-produto");
+          if (btnRem) {
+            ligarEventoRemover(btnRem, linha);
+          }
+        });
+
+        btnAddEdit.addEventListener("click", function () {
+          const primeiraLinha = containerEdit.querySelector(".produto-item");
+          if (!primeiraLinha) return;
+
+          const clone = primeiraLinha.cloneNode(true);
+          const selectClone = clone.querySelector("select");
+          if (selectClone) {
+            selectClone.selectedIndex = 0;
+          }
+
+          const btnRemClone = clone.querySelector(".btn-remover-produto");
+          if (btnRemClone) {
+            ligarEventoRemover(btnRemClone, clone);
+          }
+
+          containerEdit.appendChild(clone);
+          atualizarVisibilidadeRemover();
+          atualizarValorTotalEdit();
+        });
+
+        containerEdit.addEventListener("change", function (e) {
+          if (e.target && e.target.classList.contains("select-produto")) {
+            atualizarValorTotalEdit();
+          }
+        });
+
+        if (btnResetEdit) {
+          btnResetEdit.addEventListener("click", function () {
+            setTimeout(function () {
+              atualizarVisibilidadeRemover();
+              atualizarValorTotalEdit();
+            }, 0);
+          });
+        }
+
+        atualizarVisibilidadeRemover();
+      });
+    </script>
   </body>
 </html>

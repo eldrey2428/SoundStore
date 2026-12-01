@@ -387,10 +387,37 @@
                     <th>Cupom</th>
                     <th>Ações</th>
                 </tr>
-                <?php foreach($dao->read() as$pedidos) : ?>
+                <?php foreach($dao->read() as $pedidos) : ?>
                     <tr>
                         <td><?= $pedidos->getId() ?></td>
-                        <td><?= $pedidos->getProdutos()->getNome() ?></td>
+                        <td>
+                          <?php
+                            $produtos = $pedidos->getProdutos();
+                            $nomes = [];
+
+                            if (is_array($produtos)) {
+                              foreach ($produtos as $p) {
+                                if (is_object($p) && method_exists($p, 'getNome') && trim((string) $p->getNome()) !== '') {
+                                  $nomes[] = trim((string) $p->getNome());
+                                } elseif (is_scalar($p) && trim((string) $p) !== '') {
+                                  $nomes[] = trim((string) $p);
+                                }
+                              }
+                            } elseif (is_object($produtos) && method_exists($produtos, 'getNome') && trim((string) $produtos->getNome()) !== '') {
+                              $nomes[] = trim((string) $produtos->getNome());
+                            }
+
+                            $qtd = count($nomes);
+
+                            if ($qtd === 1) {
+                              echo htmlspecialchars($nomes[0]);
+                            } elseif ($qtd > 1) {
+                              echo htmlspecialchars($nomes[0]) . ' <strong>+' . ($qtd - 1) . '</strong>';
+                            } else {
+                              echo '<span class="text-danger">Produto não carregado</span>';
+                            }
+                          ?>
+                        </td>
                         <td><?= htmlspecialchars($pedidos->getDataPedidoFormatada()) ?></td>
                         <td><?= $pedidos->getStatus() ?></td>
                         <td><?= $pedidos->getValorTotal() ?></td>

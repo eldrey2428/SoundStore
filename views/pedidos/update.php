@@ -26,7 +26,12 @@
 
     // Instanciar um objeto da classe Produtos
     $produtos = new Produtos();
-    $produtos->setId($_POST['id_produtos']);
+    $idsProdutos =$_POST['id_produtos'] ?? [];
+    if (!is_array($idsProdutos)) {
+        $idsProdutos = [$idsProdutos];
+    }
+    $idsLimpos = array_values(array_filter(array_map('intval',$idsProdutos), fn($id) =>$id > 0));
+    $produtos->setId(implode(',',$idsLimpos));
 
     // Definir o Produtos do Pedido
     $pedidos->setProdutos($produtos);

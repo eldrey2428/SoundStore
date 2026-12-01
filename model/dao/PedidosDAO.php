@@ -12,7 +12,7 @@
                 // Bind para a chave estrangeira
                 $query->bindValue(':c', $pedidos->getCliente()->getId(), PDO::PARAM_INT);
                 $query->bindValue(':u', $pedidos->getCupons()->getId(), PDO::PARAM_INT);
-                $query->bindValue(':p', $pedidos->getProdutos()->getId(), PDO::PARAM_INT);
+                $query->bindValue(':p', (string) $pedidos->getProdutos()->getId(), PDO::PARAM_STR);
 
                 if(!$query->execute()) {
                     print_r($query->errorInfo());
@@ -48,8 +48,21 @@
                     $pedidos->setCupons($cupons);
                     
                     $daoProdutos = new ProdutosDAO();
-                    $produtos = $daoProdutos->find($linha['id_produtos']);
-                    $pedidos->setProdutos($produtos);
+                    $ids = array_filter(array_map('trim', explode(',', (string) $linha['id_produtos'])), fn($v) => $v !== '');
+
+                    if (count($ids) > 1) {
+                        $produtosLista = [];
+                        foreach ($ids as $idProd) {
+                            $prod = $daoProdutos->find((int) $idProd);
+                            if ($prod) {
+                                $produtosLista[] = $prod;
+                            }
+                        }
+                        $pedidos->setProdutos($produtosLista);
+                    } else {
+                        $produtos = !empty($ids) ? $daoProdutos->find((int) $ids[0]) : null;
+                        $pedidos->setProdutos($produtos);
+                    }
 
                     array_push($listaPedidos, $pedidos);
                 }
